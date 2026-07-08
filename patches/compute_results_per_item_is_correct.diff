@@ -1,0 +1,26 @@
+diff --git a/strict/evaluation_pipeline/sentence_zero_shot/compute_results.py b/strict/evaluation_pipeline/sentence_zero_shot/compute_results.py
+index c407590..2b91b48 100644
+--- a/strict/evaluation_pipeline/sentence_zero_shot/compute_results.py
++++ b/strict/evaluation_pipeline/sentence_zero_shot/compute_results.py
+@@ -78,9 +78,19 @@ def rank_and_evaluate(args, subset_to_stats, all_log_probs, raw_sentences, label
+             if args.save_predictions:
+                 num_id_matches = len(predictions[temp][uid])
+                 if args.task in ("comps", "ewok"):
+-                    predictions[temp][uid].append({"id" : f"{uid}_{num_id_matches}", "pred" : raw_sentence_dict["sentences"][chosen_sentence]})
++                    pred_text = raw_sentence_dict["sentences"][chosen_sentence]
+                 else:
+-                    predictions[temp][uid].append({"id" : f"{uid}_{num_id_matches}", "pred" : raw_sentence_dict["completions"][chosen_sentence]})
++                    pred_text = raw_sentence_dict["completions"][chosen_sentence]
++                # pred_idx/gold_idx/is_correct are additive fields (id/pred schema unchanged):
++                # the ranked choice is decided here and cannot be reliably reconstructed from
++                # pred text alone (duplicate options, per-UID counter != example_id).
++                predictions[temp][uid].append({
++                    "id" : f"{uid}_{num_id_matches}",
++                    "pred" : pred_text,
++                    "pred_idx" : int(chosen_sentence),
++                    "gold_idx" : int(label),
++                    "is_correct" : bool(is_correct),
++                })
+ 
+ def compute_causal_results(args, model, dataloader, temperatures):
+     subset_to_stats = {temp : {} for temp in temperatures}
