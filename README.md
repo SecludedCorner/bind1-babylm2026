@@ -17,7 +17,9 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
    iteration is where the binding capability forms; at *inference* the capability is harvestable
    in a single pass — grammar lives partly in the iterations (+3.2–4.5 BLiMP, 4/4 seeds),
    entity tracking lives in the write (and added iterations erode it where the write is healthy,
-   yet carry **verified real signal** as a backup pathway in the one seed whose write collapsed).
+   yet carry an above-chance recovery in the one seed whose write collapsed — a recovery that, as of
+   2026-07-09, does **not** survive the leaderboard's revised nothing-removed standard, so we retire the
+   backup-pathway reading and keep the protocol).
    `oracle_best_of_T.py` implements the **chance-null protocol** that separates real recovery
    from re-rolled noise — our own +8-point "oracle headroom" died by this test.
 3. **Binding** — the part with no found precedent (after an adversarial prior-art search):
