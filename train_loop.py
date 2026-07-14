@@ -1,22 +1,22 @@
 """
-Minimal COMPLETE five-aggregate reasoning loop (the competition ENTRY = a faithful minimal
+Minimal COMPLETE five-stage reasoning loop (the competition ENTRY = a faithful minimal
 instance of the microkernel concept, NOT the amputated plain decoder).
 
-All aggregates run TOGETHER inside a stock causal forward(), trained with next-token CE only
+All stages run TOGETHER inside a stock causal forward(), trained with next-token CE only
 (no separate/ harmful auxiliary loss). One loop iteration:
-  色 rūpa  = token embeddings (+ input blocks)
-  想 saMjNA = bind a soft logic-role to each position (role codebook)         [Bind]
-  行 cetana = a trust weight gating how much the label perturbs inference      [Bind.trust]
-  識 vijNAna = a weight-tied shared "reasoning core" inference pass
-  受 vedanA = a per-position consistency/confidence signal that DAMPS the update
-             (confident positions move less -> "貼對就停"), and thereby conditions the next re-bind
+  embed  = token embeddings (+ input blocks)
+  label = bind a soft logic-role to each position (role codebook)         [Bind]
+  trust = a trust weight gating how much the label perturbs inference      [Bind.trust]
+  core = a weight-tied shared "reasoning core" inference pass
+  verdict = a per-position consistency/confidence signal that DAMPS the update
+             (confident positions move less -> "an implicit halt"), and thereby conditions the next re-bind
 iterate T times -> output blocks -> next-token logits.
 
 v2 (arch "loop2") — the mechanism is now EXPLICIT and non-bypassable:
-  1. 受→行 edge: trust hears the previous iteration's consistency signal (learned v_gain);
+  1. verdict->trust edge: trust hears the previous iteration's consistency signal (learned v_gain);
      inconsistent result -> re-bind harder; consistent -> hold (= the halt).
-  2. 熏習: a per-role experience prior (vasana, K learned biases) on trust.
-  3. 重貼 not 疊加: labels are written into a dedicated role slice by convex overwrite
+  2. experience prior: a per-role experience prior (vasana, K learned biases) on trust.
+  3. overwrite not accumulate: labels are written into a dedicated role slice by convex overwrite
      (role subspace disjoint from content; labels resettable each iteration).
   4. NO state-bypass: h flows THROUGH bind+core every iteration (h<-h2). v1's damped update
      h<-h+(1-v)(h2-h) collapsed to v=1 (audited on the published checkpoint: v=1.0000,
@@ -38,24 +38,24 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # make `from tr
 from train_stage1 import (build_rope, Block, CORPUS, WORK, TOKJSON, TOKBIN,
                           load_lines, enc_sent, pad_batch, pref_acc, c_pron, c_sv, make_pair)
 
-class Bind(nn.Module):            # 想 (label, re-stamped) + 行 (trust: 受-driven + 熏習 prior)
+class Bind(nn.Module):            # label (re-stamped) + trust (verdict-driven + experience prior)
     def __init__(self, d, K=16, dr=64):
         super().__init__()
         self.dr = dr
-        self.role = nn.Linear(d, K, bias=False)          # 想: which logic-role
+        self.role = nn.Linear(d, K, bias=False)          # label: which logic-role
         self.role_scale = nn.Parameter(torch.ones(1))    # learnable sharpening; if roles stay uniform the optimizer left it =1
         self.R = nn.Parameter(torch.randn(K, dr) * 0.02) # role codebook
-        self.trust = nn.Linear(d, 1)                     # 行: how much to commit the binding
-        self.v_gain = nn.Parameter(torch.zeros(1))       # 受→行 edge; 0 at init = no feedback yet
-        self.vasana = nn.Parameter(torch.zeros(K))       # 熏習: per-role experience prior on trust
+        self.trust = nn.Linear(d, 1)                     # trust: how much to commit the binding
+        self.v_gain = nn.Parameter(torch.zeros(1))       # verdict->trust edge; 0 at init = no feedback yet
+        self.vasana = nn.Parameter(torch.zeros(K))       # experience prior: per-role experience prior on trust
     def forward(self, h, v_prev):
         a = torch.softmax(self.role_scale * self.role(h), dim=-1)  # soft role assignment (no discrete Gumbel)
         lab = a @ self.R
-        # trust = state evidence + per-role experience prior (熏習) + consistency feedback (受→行):
+        # trust = state evidence + per-role experience prior (experience prior) + consistency feedback (verdict->trust):
         # low consistency (v_prev<0.5) raises trust in a fresh binding -> re-bind harder;
         # high consistency lowers it -> hold. Signs are learned (v_gain/vasana can go negative).
         tau = torch.sigmoid(self.trust(h) + (a @ self.vasana)[..., None] + self.v_gain * (0.5 - v_prev))
-        # 重貼 not 疊加: the label is written into a dedicated role slice (convex overwrite),
+        # overwrite not accumulate: the label is written into a dedicated role slice (convex overwrite),
         # content dims untouched at bind time -> role subspace disjoint from content, labels resettable.
         s = h[..., -self.dr:]
         z = torch.cat([h[..., :-self.dr], (1.0 - tau) * s + tau * lab], dim=-1)
@@ -70,7 +70,7 @@ class LoopLM(nn.Module):
         self.core = nn.ModuleList([Block(d, nh, hdim) for _ in range(core_n)])   # weight-tied group, iterated T
         self.outb = nn.ModuleList([Block(d, nh, hdim) for _ in range(out_n)])
         self.bind = Bind(d, K)
-        self.vhead = nn.Linear(d, 1)                     # 受: consistency/confidence
+        self.vhead = nn.Linear(d, 1)                     # verdict: consistency/confidence
         self.nf = nn.RMSNorm(d); self.head = nn.Linear(d, vocab, bias=False); self.head.weight = self.emb.weight
         self.d = d; self.nh = nh; self.T = T
         nl_eff = in_n + core_n*T + out_n
@@ -84,13 +84,13 @@ class LoopLM(nn.Module):
         cos, sin = build_rope(ids.shape[1], self.d//self.nh, ids.device)
         h = self.emb(ids)
         for b in self.inb: h = b(h, cos, sin)
-        v = torch.full_like(h[..., :1], 0.5)             # 受 starts neutral -> t=0 feedback term = 0
+        v = torch.full_like(h[..., :1], 0.5)             # verdict starts neutral -> t=0 feedback term = 0
         a_prev = None; stats = []
-        for t in range(self.T):                          # the five-aggregate loop
-            z, a, tau = self.bind(h, v)                  # 想 + 行 (行 hears 受 of previous round)
+        for t in range(self.T):                          # the five-stage loop
+            z, a, tau = self.bind(h, v)                  # label + trust (trust hears the previous round's verdict)
             h2 = z
-            for b in self.core: h2 = b(h2, cos, sin)     # 識 — always computed, always in the gradient path
-            v = torch.sigmoid(self.vhead(h2))            # 受: consistency verdict, drives next round's 行
+            for b in self.core: h2 = b(h2, cos, sin)     # core — always computed, always in the gradient path
+            v = torch.sigmoid(self.vhead(h2))            # verdict: consistency verdict, drives next round's trust
             h = h2                                       # state flows THROUGH the loop (no bypass attractor:
                                                          # v1's gated update let the model discard bind+core, v->1 died)
             if return_stats:
@@ -125,7 +125,7 @@ def main():
             if p: scr.append(p)
         if len(transfer)>=400 and len(scr)>=400: break
     model=LoopLM(V,DIM,IN,CORE,OUT,6,T,16).to(dev).train()
-    # Control experiment E (principle_vedana_authority.md): freeze the 受→行 edge at its zero init
+    # Control experiment E (verdict-authority control): freeze the verdict->trust edge at its zero init
     # to test the training-scaffold hypothesis (edge is inference-inert; does it shape LEARNING?).
     if os.environ.get("BABYLM_FREEZE_VGAIN") == "1":
         model.bind.v_gain.requires_grad_(False)
@@ -155,7 +155,7 @@ def main():
             model.eval()
             tr=pref_acc(model,transfer,tok,bos,eos,pad,dev,True); sc=pref_acc(model,scr,tok,bos,eos,pad,dev,True)
             with torch.no_grad():
-                _, st = model(x[:,:-1], return_stats=True)   # 受→行 pathway + binding-revision stats
+                _, st = model(x[:,:-1], return_stats=True)   # verdict->trust pathway + binding-revision stats
             model.train(); pk=torch.cuda.max_memory_allocated()/2**20
             vg=model.bind.v_gain.item()
             rec={"step":step,"tok":seen,"ce":round(ce.item(),4),"ppl":round(math.exp(min(ce.item(),20)),1),

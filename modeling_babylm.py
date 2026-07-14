@@ -57,7 +57,7 @@ class LM(nn.Module):                       # monolith (train_stage1.LM)
         return self.nf(h)
     def forward(self, ids): return self.head(self.hidden(ids))
 
-class Bind(nn.Module):                     # 想 + 行 (train_loop.Bind)
+class Bind(nn.Module):                     # label + trust (train_loop.Bind)
     def __init__(self, d, K=16, dr=64):
         super().__init__(); self.role=nn.Linear(d,K,bias=False); self.R=nn.Parameter(torch.randn(K,dr)*0.02)
         self.up=nn.Linear(dr,d,bias=False); self.trust=nn.Linear(d,1)
@@ -84,7 +84,7 @@ class LoopLM(nn.Module):                    # entry (train_loop.LoopLM)
         return self.nf(h)
     def forward(self, ids): return self.head(self.hidden(ids))
 
-class Bind2(nn.Module):                    # v2 想+行 (train_loop.Bind, arch "loop2"): 受-driven trust + 熏習 prior + role-slice re-stamp
+class Bind2(nn.Module):                    # v2 label+trust (train_loop.Bind, arch "loop2"): verdict-driven trust + experience prior + role-slice re-stamp
     def __init__(self, d, K=16, dr=64):
         super().__init__()
         self.dr = dr

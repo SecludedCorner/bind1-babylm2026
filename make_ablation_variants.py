@@ -1,7 +1,7 @@
 """
 Build the two pre-registered single-component ablation variants of the loop2 entry
 (paper §3 falsifier): (a) T=1 — same weights, loop iterated once; (b) severed —
-v_gain zeroed = the verdict-to-trust (受→行) edge cut. Prediction: both degrade
+v_gain zeroed = the verdict-to-trust (verdict->trust) edge cut. Prediction: both degrade
 entity tracking; if a severed variant matches the full loop, the mesh claim fails.
 
 Usage: python make_ablation_variants.py [SRC_TAG]
@@ -39,7 +39,7 @@ def clone(dst_name, mutate_cfg=None, mutate_sd=None):
 # (a) T=1: config-only change; weights identical
 clone(_dst("T1"), mutate_cfg=lambda c: c.update({"T": 1}))
 
-# (b) severed 受→行 edge: zero the learned v_gain scalar (was +0.51 after training)
+# (b) severed verdict->trust edge: zero the learned v_gain scalar (was +0.51 after training)
 def sever(sd):
     k = "backbone.bind.v_gain"
     assert k in sd, f"{k} missing; keys sample: {list(sd)[:5]}"

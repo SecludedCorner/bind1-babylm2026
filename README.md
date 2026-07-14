@@ -9,7 +9,7 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
 1. **Architecture** — a *microkernel* reasoning loop: labeling (bind a soft, revisable
    logic-role to each term, written into a dedicated 64-dim role slice — re-stamped each
    iteration, never accumulated), a weight-tied inference core with **no bypass path by
-   design**, a per-position consistency verdict, and a volition stage where the *next*
+   design**, a per-position consistency verdict, and a trust-update stage where the *next*
    iteration's binding **trust** hears that verdict through a learned gain plus per-role
    experience priors. World knowledge is deliberately out of scope (offloaded to retrieval;
    never used in training or evaluation). Every pathway is instrumented.
