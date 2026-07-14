@@ -48,6 +48,8 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
 | `make_t_variant.py` / `make_ablation_variants.py` | forced-T inference variants; sever/T1 eval-time ablations |
 | `oracle_best_of_T.py` | best-of-T oracle **with the chance-null recovery test** |
 | `audit_gate_bypass.py` | audits any exported dir: is the loop live, or silently bypassed? (this audit caught our first variant's collapse) |
+| `conformance_check.py` | static G0 check: extracts the direct-writer set into the reserved 64-dim slice and compares it to the declared commit operator. This model is an R-grade precursor and **fails G0** — the shared core writes the slice after each re-stamp (reports `W`, the undeclared writers, and the verdict) |
+| `telemetry_extraction.py` | attaches a forward hook to the `Bind2` re-stamp and writes the assignment / trust / feedback telemetry schema for one unpadded sequence (no metrics, no forward-pass scores) |
 | `patches/` | additive patch to the official `babylm-eval` pipeline recording per-item `pred_idx`/`gold_idx`/`is_correct` (scoring untouched; official aggregates reproduce exactly) |
 
 ## Quickstart
@@ -78,6 +80,5 @@ benchmark family, one architecture. We characterize; we do not claim a general v
 
 ## License / Citation
 
-MIT. Yulin Yang (ORCID 0009-0007-4827-8449). *A Microkernel Language Model: Reasoning as
-Mutually-Supporting Aggregates, and Why Its Parts Must Be Judged Together.* BabyLM Challenge
-2026 (Strict-Small track) submission.
+MIT. Yulin Yang (ORCID 0009-0007-4827-8449). *A Microkernel Language Model: Design Principles
+and a Recurrent Binding Precursor.* BabyLM Challenge 2026 (Strict-Small track) submission.
