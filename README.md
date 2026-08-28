@@ -6,13 +6,18 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
 
 **The three things this project is about:**
 
-1. **Architecture** — a *microkernel* reasoning loop: labeling (bind a soft, revisable
+1. **Architecture** — a *microkernel*-shaped recurrent loop: labeling (bind a soft, revisable
    logic-role to each term, written into a dedicated 64-dim role slice — re-stamped each
-   iteration, never accumulated), a weight-tied inference core with **no bypass path by
-   design**, a per-position consistency verdict, and a trust-update stage where the *next*
-   iteration's binding **trust** hears that verdict through a learned gain plus per-role
-   experience priors. World knowledge is deliberately out of scope (offloaded to retrieval;
-   never used in training or evaluation). Every pathway is instrumented.
+   iteration, never accumulated), a weight-tied inference core, a per-position consistency
+   verdict, and a trust-update edge where the *next* iteration's binding **trust** is fed that
+   verdict through a learned gain plus per-role experience priors. World knowledge is
+   deliberately out of scope (offloaded to retrieval; never used in training or evaluation).
+   Every pathway is instrumented.
+   **That is the design. The artifact holds the `R` grade only**, and the paper reports the
+   gaps rather than the intent: dense transformer paths also write the reserved slice, so
+   `conformance_check.py` returns **G0 FAIL**; the full residual crosses passes (**rho = 1**);
+   no service adapter exists (**S** unmet); the scalar feedback edge is **causally inert at
+   inference**; and functional privilege of the reserved slice is **UNVERIFIED**.
 2. **Iteration** — what looping actually buys, measured honestly in both phases. *Training-time*
    iteration is where the binding capability forms; at *inference* the capability is harvestable
    in a single pass — grammar lives partly in the iterations (+3.2–4.5 BLiMP, 4/4 seeds),
@@ -23,8 +28,10 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
    `oracle_best_of_T.py` implements the **chance-null protocol** that separates real recovery
    from re-rolled noise — our own +8-point "oracle headroom" died by this test.
 3. **Binding** — the part with no found precedent (after an adversarial prior-art search):
-   the *wiring* by which a learned consistency verdict at iteration $t$ modulates the
+   the *wiring* by which a learned consistency verdict at iteration $t$ is routed into the
    binding-write trust at iteration $t{+}1$, shaped by nothing but next-token cross-entropy.
+   **The claim is about the specification, not a demonstrated effect**: in this artifact that
+   scalar edge is **causally inert at inference**, and the paper reports it as such.
    The write primitive itself is the classic NTM/delta-rule overwrite, and the binding
    lineage (TPR, TP-Transformer, SysBinder, Slot Attention) is cited in the paper — the
    claim is a wiring, not a mechanism class.
@@ -77,6 +84,10 @@ Replicated over four random seeds with paired statistics; the seed variance is l
 seed's write collapsed, and two of our pre-registered predictions failed informatively — all
 reported, in the paper and in the model card, alongside the wins. Scope: 24M params, one
 benchmark family, one architecture. We characterize; we do not claim a general verdict.
+
+The headline paired comparison is **not** a win: against a 27M plain-decoder monolith the gain
+is **+0.9 +/- 1.0 points and compute-confounded**. What this repo demonstrates is a trainable
+composition and an audit discipline, not an advantage over the control.
 
 ## License / Citation
 
