@@ -42,7 +42,7 @@ on the official 10M-word corpus on a single 8 GB consumer GPU (~2h).
 |---|---|
 | Entry model + 4-seed family + 18 growth checkpoints | [HF: bind1-babylm2026-strict-small](https://huggingface.co/SecludedCorner/bind1-babylm2026-strict-small) |
 | Full per-item evaluation artifacts (all ablation families) | [HF dataset: bind1-babylm2026-eval-artifacts](https://huggingface.co/datasets/SecludedCorner/bind1-babylm2026-eval-artifacts) |
-| Paper | BabyLM 2026 (Challenge track) submission — link added upon publication |
+| Paper | *A Microkernel Language Model: Design Principles and a Recurrent Binding Precursor* — preprint, DOI [10.5281/zenodo.22141825](https://doi.org/10.5281/zenodo.22141825). Submitted to the BabyLM Challenge 2026 (Strict-Small track); **not accepted** |
 
 ## Repo layout
 
@@ -92,4 +92,6 @@ composition and an audit discipline, not an advantage over the control.
 ## License / Citation
 
 MIT. Yulin Yang (ORCID 0009-0007-4827-8449). *A Microkernel Language Model: Design Principles
-and a Recurrent Binding Precursor.* BabyLM Challenge 2026 (Strict-Small track) submission.
+and a Recurrent Binding Precursor.* Preprint, 2026.
+DOI: [10.5281/zenodo.22141825](https://doi.org/10.5281/zenodo.22141825).
+Submitted to the BabyLM Challenge 2026 (Strict-Small track); not accepted.
